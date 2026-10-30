@@ -1,3 +1,5 @@
+#pragma once
+
 typedef typeof(sizeof(0)) size_t;
 
 typedef unsigned char  uint8_t;

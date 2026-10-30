@@ -1,4 +1,6 @@
+#pragma once
 #include "types.h"
+#include "systypes.h"
 
 /// x86_64: syscall calling conventions
 /// 
@@ -47,6 +49,12 @@ static inline long sys_socket(int family, int type, int protocol) {
 }
 static inline long sys_connect(int fd, void* address, int addrlen) {
   return syscall3(42, fd, (long)address, addrlen);
+}
+static inline long sys_sendmsg(int fd, const msghdr* msg, int flags) {
+  return syscall3(46, fd, (long)msg, flags);
+}
+static inline long sys_recvmsg(int fd, msghdr* msg, int flags) {
+  return syscall3(47, fd, (long)msg, flags);
 }
 static inline long sys_exit(int error_code) {
   return syscall1(60, error_code);
