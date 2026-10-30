@@ -42,7 +42,12 @@ static inline long sys_read(unsigned int fd, char* buf, size_t count) {
 static inline long sys_write(unsigned int fd, const char* buf, size_t count) {
   return syscall3(1, fd, (long)buf, count);
 }
-
+static inline long sys_socket(int family, int type, int protocol) {
+  return syscall3(41, family, type, protocol);
+}
+static inline long sys_connect(int fd, void* address, int addrlen) {
+  return syscall3(42, fd, (long)address, addrlen);
+}
 static inline long sys_exit(int error_code) {
   return syscall1(60, error_code);
 }

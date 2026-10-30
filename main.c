@@ -1,4 +1,5 @@
 #include "syscall.h"
+#include "systypes.h"
 
 
 int printf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
@@ -10,6 +11,7 @@ int puts(const char* string) {
   // TODO: Avoid the second syscall by buffering
   sys_write(1, string, ix);
   sys_write(1, "\n", 1);
+  return ix+1;
 }
 
 int format_int(char* output, unsigned long num) {
@@ -162,6 +164,16 @@ void _start() {
     printf("uint64 range: [%lu ; %lu]\n", 0LU, 18446744073709551615LU);
 
     printf("The name is '%s'\n", "Dennis");
+
+    sockaddr_un addr = {0};
+    addr.sun_family = AF_LOCAL;
+    __builtin_memcpy(addr.sun_path, "/run/user/1000", sizeof("/run/user/1000"));
+
+    int sock = sys_socket(AF_LOCAL, SOCK_STREAM, 0);
+    int conn = sys_connect(sock, &addr, sizeof(addr));
+    if (conn != -1) {
+      printf("Connected to socket!\n");
+    }
 
     sys_exit(0);
 }
