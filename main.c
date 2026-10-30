@@ -37,26 +37,31 @@ int printf(const char* fmt, ...) {
 
   int ix = 0;
 
-  int const_start = -1;
+  int wp = 0;
+  char output_buffer[2048];
+
+#define FLUSH() \
+  sys_write(1, output_buffer, wp); \
+  wp = 0;
+
+#define ENSURE_CAPACITY(capacity) \
+  if (sizeof(output_buffer) - wp < capacity) { \
+    sys_write(1, output_buffer, wp); \
+    wp = 0; \
+  }
+
 
   for (;;) {
     if (fmt[ix] == 0) {
-      if (const_start != -1) {
-        sys_write(1, fmt + const_start, ix - const_start);
-        const_start = -1;
-      }
       break;
     } else if (fmt[ix] == '%') {
-      if (const_start != -1) {
-        sys_write(1, fmt + const_start, ix - const_start);
-        const_start = -1;
-      }
       ix++;
 
       // length modifiers
       int byte_size = 4;
       switch (fmt[ix]) {
         case '0':
+          FLUSH()
           __builtin_va_end(list);
           return 0;
           break;
@@ -89,45 +94,55 @@ int printf(const char* fmt, ...) {
 
       switch (fmt[ix]) {
         case '0':
+          FLUSH()
           __builtin_va_end(list);
           return 0;
-          break;
 
         case 'd':
           {
-            char buffer[100];
+            ENSURE_CAPACITY(20);
             long d = (byte_size <= 4) ? __builtin_va_arg(list, int) : __builtin_va_arg(list, long); 
 
             if (d < 0) {
-              buffer[0] = '-';
-              int n = format_int(buffer + 1, -d);
-              sys_write(1, buffer, n + 1);
-            } else {
-              int n = format_int(buffer, d);
-              sys_write(1, buffer, n);
+              output_buffer[wp++] = '-';
+              d = -d;
             }
+            wp += format_int(output_buffer + wp, d);
             ix++;
           }
           break;
         case 'u':
           {
-            char buffer[100];
-            unsigned long u = __builtin_va_arg(list, unsigned int);
-            int n = format_int(buffer, u);
-            sys_write(1, buffer, n);
+            ENSURE_CAPACITY(20);
+            // TODO: Check capacity first
+            unsigned long u = (byte_size <= 4) ? __builtin_va_arg(list, unsigned int) : __builtin_va_arg(list, unsigned long); 
+            wp += format_int(output_buffer + wp, u);
             ix++;
+          }
+          break;
+
+        case 's':
+          {
+            ix++;
+            const char* s = __builtin_va_arg(list, char*);
+            while (*s) {
+              ENSURE_CAPACITY(1);
+              output_buffer[wp++] = *s++;
+            }
           }
           break;
       }
 
     } else {
-      if (const_start == -1) {
-        const_start = ix;
-      }
-      ix++;
+      ENSURE_CAPACITY(1);
+      output_buffer[wp++] = fmt[ix++];
     }
   }
+
+  FLUSH()
   __builtin_va_end(list);
+
+#undef FLUSH
   return 0;
 }
 
@@ -142,6 +157,11 @@ void _start() {
 
     printf("some int: %d, some negative int: %d\n", 3424, -1313);
     printf("char: %hhd, short: %hd, long: %ld\n", 220, 24023, 341514352134125123);
+
+    printf("int64 range: [%ld ; %ld]\n", -9223372036854775807L - 1L, 9223372036854775807L);
+    printf("uint64 range: [%lu ; %lu]\n", 0LU, 18446744073709551615LU);
+
+    printf("The name is '%s'\n", "Dennis");
 
     sys_exit(0);
 }
