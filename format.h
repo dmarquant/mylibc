@@ -1,3 +1,4 @@
+#pragma once
 #include "syscall.h"
 
 static inline int printf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
