@@ -3,6 +3,7 @@
 #include "string.h"
 
 #define WAYLAND_DISPLAY 1
+#define WAYLAND_MAX_FDS 64
 
 String wl_seat_interface = STRING_FROM_CONST("wl_seat");
 String wl_compositor_interface = STRING_FROM_CONST("wl_compositor");
@@ -19,6 +20,9 @@ typedef struct {
 
   int wrp, wwp;
   char wbuffer[8192];
+
+  int frp, fwp;
+  int fds[WAYLAND_MAX_FDS];
 } WaylandConnection;
 
 void WaylandConnection_init(WaylandConnection* c, int fd) {
@@ -27,6 +31,8 @@ void WaylandConnection_init(WaylandConnection* c, int fd) {
   c->rwp = 0;
   c->wrp = 0;
   c->wwp = 0;
+  c->frp = 0;
+  c->fwp = 0;
 }
 
 void WaylandConnection_send_uint(WaylandConnection* c, uint32_t uint) {
@@ -55,21 +61,52 @@ void WaylandConnection_send_string(WaylandConnection* c, String s) {
   }
 }
 
+void WaylandConnection_send_fd(WaylandConnection* c, int fd) {
+  // TODO: Flush if no space left
+  c->fds[c->fwp++] = fd;
+}
+
 void WaylandConnection_flush(WaylandConnection* c) {
   // TODO: Do proper ring buffer
   iovec iov = {
     .iov_base = c->wbuffer + c->wrp,
     .iov_len = c->wwp - c->wrp,
   };
+
+  union {
+    cmsghdr align;
+    char    data[CMSG_SPACE(sizeof(int) * WAYLAND_MAX_FDS)];
+  } control = {0};
+
   msghdr mhdr = {0};
   mhdr.msg_iov = &iov;
   mhdr.msg_iovlen = 1;
+
+  int fd_count = c->fwp - c->frp;
+  if (fd_count > 0) {
+    cmsghdr* cmsg = (cmsghdr*)control.data;
+    cmsg->cmsg_len = CMSG_LEN(sizeof(int) * fd_count);
+    cmsg->cmsg_level = SOL_SOCKET;
+    cmsg->cmsg_type = SCM_RIGHTS;
+
+    int* data = (int*)CMSG_DATA(cmsg);
+    for (int i = 0; i < fd_count; i++) {
+      data[i] = c->fds[c->frp + i];
+    }
+
+    mhdr.msg_control = control.data;
+    mhdr.msg_controllen = CMSG_SPACE(sizeof(int) * fd_count);
+  }
 
   // TODO: Loop in case of EINTR
   long nsent = sys_sendmsg(c->fd, &mhdr, 0);
   // TODO: Check errors
   // TODO: Wrap around
-  c->wrp += nsent;    
+  c->wrp += nsent;
+
+  if (nsent >= 0) {
+    c->frp = c->fwp;
+  }
 }
 
 void WaylandConnection_ensure_bytes_available(WaylandConnection* c, size_t size) {

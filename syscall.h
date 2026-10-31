@@ -24,6 +24,19 @@ static inline long syscall1(int num, long arg0) {
   return rax;
 }
 
+static inline long syscall2(int num, long arg0, long arg1) {
+  register long rax asm("rax") = num;
+  register long rdi asm("rdi") = arg0;
+  register long rsi asm("rsi") = arg1;
+  asm volatile(
+      "syscall"
+      : "+r" (rax)
+      : "r" (rdi), "r" (rsi)
+      : "rcx", "r11", "memory"
+  );
+  return rax;
+}
+
 static inline long syscall3(int num, long arg0, long arg1, long arg2) {
   register long rax asm("rax") = num;
   register long rdi asm("rdi") = arg0;
@@ -33,6 +46,23 @@ static inline long syscall3(int num, long arg0, long arg1, long arg2) {
       "syscall"
       : "+r" (rax)
       : "r" (rdi), "r" (rsi), "r" (rdx)
+      : "rcx", "r11", "memory"
+  );
+  return rax;
+}
+
+static inline long syscall6(int num, long arg0, long arg1, long arg2, long arg3, long arg4, long arg5) {
+  register long rax asm("rax") = num;
+  register long rdi asm("rdi") = arg0;
+  register long rsi asm("rsi") = arg1;
+  register long rdx asm("rdx") = arg2;
+  register long r10 asm("r10") = arg3;
+  register long r8  asm("r8")  = arg4;
+  register long r9  asm("r9")  = arg5;
+  asm volatile(
+      "syscall"
+      : "+r" (rax)
+      : "r" (rdi), "r" (rsi), "r" (rdx), "r" (r10), "r" (r8), "r" (r9)
       : "rcx", "r11", "memory"
   );
   return rax;
@@ -55,6 +85,18 @@ static inline long sys_sendmsg(int fd, const msghdr* msg, int flags) {
 }
 static inline long sys_recvmsg(int fd, msghdr* msg, int flags) {
   return syscall3(47, fd, (long)msg, flags);
+}
+static inline long sys_memfd_create(const char* name, unsigned int flags) {
+  return syscall2(319, (long)name, flags);
+}
+static inline void* sys_mmap(void* addr, size_t length, int prot, int flags, int fd, long offset) {
+  return (void*)syscall6(9, (long)addr, length, prot, flags, fd, offset);
+}
+static inline long sys_munmap(void* addr, size_t length) {
+  return syscall2(11, (long)addr, length);
+}
+static inline long sys_ftruncate(unsigned int fd, off_t length) {
+  return syscall2(77, fd, length);
 }
 static inline long sys_exit(int error_code) {
   return syscall1(60, error_code);
