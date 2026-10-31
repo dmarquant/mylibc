@@ -5,6 +5,12 @@
 #define WAYLAND_DISPLAY 1
 #define WAYLAND_MAX_FDS 64
 
+#define ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE 1
+#define ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE 2
+
+#define WL_SHM_FORMAT_ARGB8888 0
+#define WL_SHM_FORMAT_XRGB8888 1
+
 String wl_seat_interface = STRING_FROM_CONST("wl_seat");
 String wl_compositor_interface = STRING_FROM_CONST("wl_compositor");
 String wl_shm_interface = STRING_FROM_CONST("wl_shm");
@@ -175,5 +181,60 @@ void WaylandConnection_send_bind(WaylandConnection* c, uint32_t registry, uint32
   WaylandConnection_send_string(c, interface);
   WaylandConnection_send_uint(c, version);
   WaylandConnection_send_uint(c, newid);
+}
+
+void WaylandConnection_send_set_window_decorations(WaylandConnection* c, uint32_t manager, uint32_t toplevel, uint32_t decoration) {
+  // zxdg_decoration_manager_v1.get_toplevel_decoration
+  WaylandConnection_send_header(c, manager, 1, 16);
+  WaylandConnection_send_uint(c, decoration);
+  WaylandConnection_send_uint(c, toplevel);
+
+  // zxdg_toplevel_decoration_v1.set_mode
+  WaylandConnection_send_header(c, decoration, 1, 12);
+  WaylandConnection_send_uint(c, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+}
+
+void WaylandConnection_pong(WaylandConnection* c, uint32_t wm_base, uint32_t serial) {
+  WaylandConnection_send_header(c, wm_base, 3, 12);
+  WaylandConnection_send_uint(c, serial);
+}
+
+void WaylandConnection_send_commit(WaylandConnection* c, uint32_t surface) {
+  // wl_surface.commit
+  WaylandConnection_send_header(c, surface, 6, 8);
+}
+
+void WaylandConnection_send_ack_configure(WaylandConnection* c, uint32_t surface, uint32_t serial) {
+  // xdg_surface.ack_configure
+  WaylandConnection_send_header(c, surface, 4, 12);
+  WaylandConnection_send_uint(c, serial);
+}
+
+void WaylandConnection_send_create_buffer(WaylandConnection* c, uint32_t pool, uint32_t buffer, int32_t offset, int32_t width, int32_t height, int32_t stride, uint32_t format) {
+  // wl_shm_pool.create_buffer
+  WaylandConnection_send_header(c, pool, 0, 32);
+  WaylandConnection_send_uint(c, buffer);
+  WaylandConnection_send_uint(c, offset);
+  WaylandConnection_send_uint(c, width);
+  WaylandConnection_send_uint(c, height);
+  WaylandConnection_send_uint(c, stride);
+  WaylandConnection_send_uint(c, format);
+}
+
+void WaylandConnection_send_attach(WaylandConnection* c, uint32_t surface, uint32_t buffer, int32_t x, int32_t y) {
+  // wl_surface.attach
+  WaylandConnection_send_header(c, surface, 1, 20);
+  WaylandConnection_send_uint(c, buffer);
+  WaylandConnection_send_uint(c, x);
+  WaylandConnection_send_uint(c, y);
+}
+
+void WaylandConnection_send_damage(WaylandConnection* c, uint32_t surface, int32_t x, int32_t y, int32_t width, int32_t height) {
+  // wl_surface.damage
+  WaylandConnection_send_header(c, surface, 2, 24);
+  WaylandConnection_send_uint(c, x);
+  WaylandConnection_send_uint(c, y);
+  WaylandConnection_send_uint(c, width);
+  WaylandConnection_send_uint(c, height);
 }
 

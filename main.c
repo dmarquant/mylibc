@@ -73,7 +73,7 @@ void _start() {
   WaylandConnection_flush(&c);
 
   uint32_t wl_seat, wl_compositor, wl_shm, wl_shm_pool, xdg_wm_base, zxdg_decoration_manager_v1;
-  uint32_t wl_surface, xdg_surface;
+  uint32_t wl_surface, xdg_surface, wl_buffer = 0;
   ShmBuffer shm_buffer;
 
   for (;;) {
@@ -151,43 +151,103 @@ void _start() {
   WaylandConnection_send_header(&c, xdg_surface, 1, 12);
   WaylandConnection_send_uint(&c, xdg_toplevel);
 
+  uint32_t zxdg_toplevel_decoration_v1 = next_id++;
+  printf("Requesting server-side decorations: %u\n", zxdg_toplevel_decoration_v1);
+  WaylandConnection_send_set_window_decorations(&c, zxdg_decoration_manager_v1, xdg_toplevel, zxdg_toplevel_decoration_v1);
+
+  WaylandConnection_send_commit(&c, wl_surface);
+
   WaylandConnection_send_header(&c, 1, 0, 12);
 
   uint32_t sync = next_id++;
   WaylandConnection_send_uint(&c, sync);
   WaylandConnection_flush(&c);
 
+  int quit = 0;
+  while (!quit)
   {
-    uint32_t test;
-    WaylandConnection_read_uint(&c, &test);
-
-    uint32_t lenop;
+    uint32_t obj, lenop;
+    WaylandConnection_read_uint(&c, &obj);
     WaylandConnection_read_uint(&c, &lenop);
     uint32_t len = lenop >> 16;
     uint32_t op = lenop & 0xffff;
 
-    uint32_t id;
-    WaylandConnection_read_uint(&c, &id);
-    printf("Read %u, %u, %u, %u\n", test, op, len, id);
-  }
-
-  for (;;)
-  {
-    uint32_t test;
-    WaylandConnection_read_uint(&c, &test);
-
-    uint32_t lenop;
-    WaylandConnection_read_uint(&c, &lenop);
-    uint32_t len = lenop >> 16;
-    uint32_t op = lenop & 0xffff;
-
-    WaylandConnection_skip_bytes(&c, len - 8);
-
-    if (test == sync) {
-      break;
-    }
     
-    printf("Read %u, %u, %u\n", test, op, len);
+    if (obj == WAYLAND_DISPLAY && op == 0) // error
+    {
+      uint32_t object_id, code;
+      WaylandConnection_read_uint(&c, &object_id);
+      WaylandConnection_read_uint(&c, &code);
+
+      String message;
+      WaylandConnection_read_string(&c, &message);
+
+      printf("Display error: object %u, code %u: %s\n", object_id, code, message.data);
+      sys_exit(1);
+    }
+    else if (obj == xdg_wm_base)
+    {
+      if (op == 0) // ping
+      {
+        uint32_t serial;
+        WaylandConnection_read_uint(&c, &serial);
+        WaylandConnection_pong(&c, obj, serial);
+      }
+    }
+    else if (obj == xdg_surface)
+    {
+      if (op == 0) // configure
+      {
+        uint32_t serial;
+        WaylandConnection_read_uint(&c, &serial);
+        printf("xdg-surface configure: %u\n", serial);
+
+        if (wl_buffer == 0) {
+          wl_buffer = next_id++;
+          printf("Requesting wl_buffer: %u\n", wl_buffer);
+          WaylandConnection_send_create_buffer(&c, wl_shm_pool, wl_buffer, 0,
+              WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_STRIDE, WL_SHM_FORMAT_XRGB8888);
+        }
+
+        WaylandConnection_send_attach(&c, wl_surface, wl_buffer, 0, 0);
+        WaylandConnection_send_damage(&c, wl_surface, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
+
+        WaylandConnection_send_ack_configure(&c, xdg_surface, serial);
+        WaylandConnection_send_commit(&c, wl_surface);
+        WaylandConnection_flush(&c);
+      }
+      else
+      {
+        printf("xdg-surface event: %u, %u\n", op, len);
+        WaylandConnection_skip_bytes(&c, len - 8);
+      }
+    }
+    else if (obj == xdg_toplevel)
+    {
+      if (op == 0) // configure
+      {
+        uint32_t width, height;
+        WaylandConnection_read_uint(&c, &width);
+        WaylandConnection_read_uint(&c, &height);
+        printf("Toplevel configure: %u, %u\n", width, height);
+        WaylandConnection_skip_bytes(&c, len - 16);
+      }
+      else if (op == 1) // close
+      {
+        printf("Quitting...\n");
+        quit = 1;
+      }
+      else
+      {
+        printf("xdg-toplevel event: %u, %u\n", op, len);
+        WaylandConnection_skip_bytes(&c, len - 8);
+      }
+    }
+    else
+    {
+      printf("Read %u, %u, %u\n", obj, op, len);
+      WaylandConnection_skip_bytes(&c, len - 8);
+    }
   }
   sys_exit(0);
 }
