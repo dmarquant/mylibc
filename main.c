@@ -202,16 +202,6 @@ void _start() {
         WaylandConnection_read_uint(&c, &serial);
         printf("xdg-surface configure: %u\n", serial);
 
-        if (wl_buffer == 0) {
-          wl_buffer = next_id++;
-          printf("Requesting wl_buffer: %u\n", wl_buffer);
-          WaylandConnection_send_create_buffer(&c, wl_shm_pool, wl_buffer, 0,
-              WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_STRIDE, WL_SHM_FORMAT_XRGB8888);
-        }
-
-        WaylandConnection_send_attach(&c, wl_surface, wl_buffer, 0, 0);
-        WaylandConnection_send_damage(&c, wl_surface, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
-
         WaylandConnection_send_ack_configure(&c, xdg_surface, serial);
         WaylandConnection_send_commit(&c, wl_surface);
         WaylandConnection_flush(&c);
@@ -230,6 +220,19 @@ void _start() {
         WaylandConnection_read_uint(&c, &width);
         WaylandConnection_read_uint(&c, &height);
         printf("Toplevel configure: %u, %u\n", width, height);
+
+        if (width != WINDOW_WIDTH || height != WINDOW_HEIGHT)
+        {
+          if (wl_buffer == 0) {
+            wl_buffer = next_id++;
+            printf("Requesting wl_buffer: %u\n", wl_buffer);
+            WaylandConnection_send_create_buffer(&c, wl_shm_pool, wl_buffer, 0,
+                WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_STRIDE, WL_SHM_FORMAT_XRGB8888);
+          }
+
+          WaylandConnection_send_attach(&c, wl_surface, wl_buffer, 0, 0);
+          WaylandConnection_send_damage(&c, wl_surface, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT);
+        }
         WaylandConnection_skip_bytes(&c, len - 16);
       }
       else if (op == 1) // close

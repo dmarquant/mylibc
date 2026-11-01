@@ -3,14 +3,16 @@
 
 static inline int printf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
-int puts(const char* string) {
-  int ix = 0;
-  while (string[ix]) ix++;
+static inline int puts(const char* string) {
+  int len = 0;
+  while (string[len]) len++;
 
-  // TODO: Avoid the second syscall by buffering
-  sys_write(1, string, ix);
-  sys_write(1, "\n", 1);
-  return ix+1;
+  iovec iov[2] = {
+    { .iov_base = (void*)string, .iov_len = len},
+    { .iov_base = "\n", .iov_len = 1}
+  };
+    
+  return sys_writev(1, iov, 2);
 }
 
 int format_int(char* output, unsigned long num) {

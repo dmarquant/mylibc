@@ -68,11 +68,19 @@ static inline long syscall6(int num, long arg0, long arg1, long arg2, long arg3,
   return rax;
 }
 
+static inline void sys_exit(int error_code) __attribute__((noreturn));
+
 static inline long sys_read(unsigned int fd, char* buf, size_t count) {
   return syscall3(0, fd, (long)buf, count);
 }
 static inline long sys_write(unsigned int fd, const char* buf, size_t count) {
   return syscall3(1, fd, (long)buf, count);
+}
+static inline long sys_readv(unsigned int fd, const iovec* vec, unsigned long vlen) {
+  return syscall3(19, fd, (long)vec, vlen);
+}
+static inline long sys_writev(unsigned int fd, const iovec* vec, unsigned long vlen) {
+  return syscall3(20, fd, (long)vec, vlen);
 }
 static inline long sys_socket(int family, int type, int protocol) {
   return syscall3(41, family, type, protocol);
@@ -98,7 +106,8 @@ static inline long sys_munmap(void* addr, size_t length) {
 static inline long sys_ftruncate(unsigned int fd, off_t length) {
   return syscall2(77, fd, length);
 }
-static inline long sys_exit(int error_code) {
-  return syscall1(60, error_code);
+static inline void sys_exit(int error_code) {
+  syscall1(60, error_code);
+  __builtin_unreachable();
 }
 
