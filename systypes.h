@@ -62,4 +62,29 @@ typedef struct {
 #define PROT_READ        0x1
 #define PROT_WRITE       0x2
 #define MAP_SHARED       0x01
+#define MAP_PRIVATE      0x02
+#define MAP_ANONYMOUS    0x20
+#define MAP_STACK        0x20000
 
+// clone3
+#define CLONE_VM      0x00000100
+#define CLONE_FS      0x00000200
+#define CLONE_FILES   0x00000400
+#define CLONE_SIGHAND 0x00000800
+#define CLONE_THREAD  0x00010000
+#define CLONE_PARENT_SETTID 0x00100000
+#define CLONE_CHILD_CLEARTID 0x00200000
+
+typedef struct {
+  uint64_t flags;
+  uint64_t pidfd;
+  uint64_t child_tid;
+  uint64_t parent_tid;
+  uint64_t exit_signal;
+  uint64_t stack;
+  uint64_t stack_size;
+  uint64_t tls;
+  uint64_t set_tid;
+  uint64_t set_tid_size;
+  uint64_t cgroup;
+} clone_args;

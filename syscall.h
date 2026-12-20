@@ -2,6 +2,8 @@
 #include "types.h"
 #include "systypes.h"
 
+#define ALWAYS_INLINE static __attribute__((always_inline)) inline
+
 /// x86_64: syscall calling conventions
 /// 
 /// syscall# | rax 
@@ -12,7 +14,7 @@
 /// arg5     | r8  
 /// arg6     | r9  
 
-static inline long syscall1(int num, long arg0) {
+ALWAYS_INLINE long syscall1(int num, long arg0) {
   register long rax asm("rax") = num;
   register long rdi asm("rdi") = arg0;
   asm volatile(
@@ -24,7 +26,7 @@ static inline long syscall1(int num, long arg0) {
   return rax;
 }
 
-static inline long syscall2(int num, long arg0, long arg1) {
+ALWAYS_INLINE long syscall2(int num, long arg0, long arg1) {
   register long rax asm("rax") = num;
   register long rdi asm("rdi") = arg0;
   register long rsi asm("rsi") = arg1;
@@ -37,7 +39,7 @@ static inline long syscall2(int num, long arg0, long arg1) {
   return rax;
 }
 
-static inline long syscall3(int num, long arg0, long arg1, long arg2) {
+ALWAYS_INLINE long syscall3(int num, long arg0, long arg1, long arg2) {
   register long rax asm("rax") = num;
   register long rdi asm("rdi") = arg0;
   register long rsi asm("rsi") = arg1;
@@ -51,7 +53,7 @@ static inline long syscall3(int num, long arg0, long arg1, long arg2) {
   return rax;
 }
 
-static inline long syscall6(int num, long arg0, long arg1, long arg2, long arg3, long arg4, long arg5) {
+ALWAYS_INLINE long syscall6(int num, long arg0, long arg1, long arg2, long arg3, long arg4, long arg5) {
   register long rax asm("rax") = num;
   register long rdi asm("rdi") = arg0;
   register long rsi asm("rsi") = arg1;
@@ -68,46 +70,51 @@ static inline long syscall6(int num, long arg0, long arg1, long arg2, long arg3,
   return rax;
 }
 
-static inline void sys_exit(int error_code) __attribute__((noreturn));
+ALWAYS_INLINE void sys_exit(int error_code) __attribute__((noreturn));
 
-static inline long sys_read(unsigned int fd, char* buf, size_t count) {
+ALWAYS_INLINE long sys_read(unsigned int fd, char* buf, size_t count) {
   return syscall3(0, fd, (long)buf, count);
 }
-static inline long sys_write(unsigned int fd, const char* buf, size_t count) {
+ALWAYS_INLINE long sys_write(unsigned int fd, const char* buf, size_t count) {
   return syscall3(1, fd, (long)buf, count);
 }
-static inline long sys_readv(unsigned int fd, const iovec* vec, unsigned long vlen) {
+ALWAYS_INLINE long sys_readv(unsigned int fd, const iovec* vec, unsigned long vlen) {
   return syscall3(19, fd, (long)vec, vlen);
 }
-static inline long sys_writev(unsigned int fd, const iovec* vec, unsigned long vlen) {
+ALWAYS_INLINE long sys_writev(unsigned int fd, const iovec* vec, unsigned long vlen) {
   return syscall3(20, fd, (long)vec, vlen);
 }
-static inline long sys_socket(int family, int type, int protocol) {
+ALWAYS_INLINE long sys_socket(int family, int type, int protocol) {
   return syscall3(41, family, type, protocol);
 }
-static inline long sys_connect(int fd, void* address, int addrlen) {
+ALWAYS_INLINE long sys_connect(int fd, void* address, int addrlen) {
   return syscall3(42, fd, (long)address, addrlen);
 }
-static inline long sys_sendmsg(int fd, const msghdr* msg, int flags) {
+ALWAYS_INLINE long sys_sendmsg(int fd, const msghdr* msg, int flags) {
   return syscall3(46, fd, (long)msg, flags);
 }
-static inline long sys_recvmsg(int fd, msghdr* msg, int flags) {
+ALWAYS_INLINE long sys_recvmsg(int fd, msghdr* msg, int flags) {
   return syscall3(47, fd, (long)msg, flags);
 }
-static inline long sys_memfd_create(const char* name, unsigned int flags) {
+ALWAYS_INLINE long sys_memfd_create(const char* name, unsigned int flags) {
   return syscall2(319, (long)name, flags);
 }
-static inline void* sys_mmap(void* addr, size_t length, int prot, int flags, int fd, long offset) {
+ALWAYS_INLINE void* sys_mmap(void* addr, size_t length, int prot, int flags, int fd, long offset) {
   return (void*)syscall6(9, (long)addr, length, prot, flags, fd, offset);
 }
-static inline long sys_munmap(void* addr, size_t length) {
+ALWAYS_INLINE long sys_munmap(void* addr, size_t length) {
   return syscall2(11, (long)addr, length);
 }
-static inline long sys_ftruncate(unsigned int fd, off_t length) {
+ALWAYS_INLINE long sys_ftruncate(unsigned int fd, off_t length) {
   return syscall2(77, fd, length);
 }
-static inline void sys_exit(int error_code) {
+ALWAYS_INLINE void sys_exit(int error_code) {
   syscall1(60, error_code);
   __builtin_unreachable();
 }
 
+ALWAYS_INLINE long sys_clone3(clone_args* args, size_t args_size) {
+  syscall2(435, (long)args, args_size);
+}
+
+#undef ALWAYS_INLINE
