@@ -53,6 +53,22 @@ ALWAYS_INLINE long syscall3(int num, long arg0, long arg1, long arg2) {
   return rax;
 }
 
+ALWAYS_INLINE long syscall5(int num, long arg0, long arg1, long arg2, long arg3, long arg4) {
+  register long rax asm("rax") = num;
+  register long rdi asm("rdi") = arg0;
+  register long rsi asm("rsi") = arg1;
+  register long rdx asm("rdx") = arg2;
+  register long r10 asm("r10") = arg3;
+  register long r8  asm("r8")  = arg4;
+  asm volatile(
+      "syscall"
+      : "+r" (rax)
+      : "r" (rdi), "r" (rsi), "r" (rdx), "r" (r10), "r" (r8)
+      : "rcx", "r11", "memory"
+  );
+  return rax;
+}
+
 ALWAYS_INLINE long syscall6(int num, long arg0, long arg1, long arg2, long arg3, long arg4, long arg5) {
   register long rax asm("rax") = num;
   register long rdi asm("rdi") = arg0;
@@ -113,8 +129,17 @@ ALWAYS_INLINE void sys_exit(int error_code) {
   __builtin_unreachable();
 }
 
+ALWAYS_INLINE long sys_io_uring_setup(uint32_t entries, io_uring_params* params) {
+  return syscall2(425, entries, (long)params);
+}
+
+ALWAYS_INLINE long sys_io_uring_enter(unsigned int fd, unsigned int to_submit, unsigned int min_complete, unsigned int flags, unsigned long* sig) {
+  // TODO: Figure this out exactly
+  return syscall6(426, fd, to_submit, min_complete, flags, (long)sig, 0);
+}
+
 ALWAYS_INLINE long sys_clone3(clone_args* args, size_t args_size) {
-  syscall2(435, (long)args, args_size);
+  return syscall2(435, (long)args, args_size);
 }
 
 #undef ALWAYS_INLINE
