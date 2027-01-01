@@ -11,7 +11,11 @@ void _start() {
   if (!thread) {
     printf("Failed to create thread\n");
     sys_exit(1);
+  } else {
+    printf("Launched new thread tid = %d\n", thread->tid);
   }
+
+  joinThread(thread);
 
   sys_exit(0);
 }
