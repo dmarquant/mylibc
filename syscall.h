@@ -53,6 +53,22 @@ ALWAYS_INLINE long syscall3(int num, long arg0, long arg1, long arg2) {
   return rax;
 }
 
+ALWAYS_INLINE long syscall4(int num, long arg0, long arg1, long arg2, long arg3) {
+  register long rax asm("rax") = num;
+  register long rdi asm("rdi") = arg0;
+  register long rsi asm("rsi") = arg1;
+  register long rdx asm("rdx") = arg2;
+  register long r10 asm("r10") = arg3;
+  asm volatile(
+      "syscall"
+      : "+r" (rax)
+      : "r" (rdi), "r" (rsi), "r" (rdx), "r" (r10)
+      : "rcx", "r11", "memory"
+  );
+  return rax;
+}
+
+
 ALWAYS_INLINE long syscall5(int num, long arg0, long arg1, long arg2, long arg3, long arg4) {
   register long rax asm("rax") = num;
   register long rdi asm("rdi") = arg0;
@@ -112,6 +128,19 @@ ALWAYS_INLINE long sys_sendmsg(int fd, const msghdr* msg, int flags) {
 ALWAYS_INLINE long sys_recvmsg(int fd, msghdr* msg, int flags) {
   return syscall3(47, fd, (long)msg, flags);
 }
+
+ALWAYS_INLINE long sys_shutdown(int fd, int how) {
+  return syscall2(48, fd, how);
+}
+
+ALWAYS_INLINE long sys_bind(int fd, void* addr, int addrlen) {
+  return syscall3(49, fd, (long)addr, addrlen);
+}
+
+ALWAYS_INLINE long sys_listen(int fd, int backlog) {
+  return syscall2(50, fd, backlog);
+}
+
 ALWAYS_INLINE long sys_memfd_create(const char* name, unsigned int flags) {
   return syscall2(319, (long)name, flags);
 }
@@ -127,6 +156,11 @@ ALWAYS_INLINE long sys_ftruncate(unsigned int fd, off_t length) {
 ALWAYS_INLINE void sys_exit(int error_code) {
   syscall1(60, error_code);
   __builtin_unreachable();
+}
+
+
+ALWAYS_INLINE long sys_accept4(int fd, void* peer_address, int* peer_addrlen, int flags) {
+  return syscall4(288, fd, (long)peer_address, (long)peer_addrlen, flags);
 }
 
 ALWAYS_INLINE long sys_io_uring_setup(uint32_t entries, io_uring_params* params) {
