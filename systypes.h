@@ -5,6 +5,15 @@
 
 #include "types.h"
 
+// files
+
+#define O_RDONLY 00
+#define O_WRONLY 01
+#define O_RDWR   02
+
+#define AT_FDCWD -100
+
+
 // sockets
 
 // address families

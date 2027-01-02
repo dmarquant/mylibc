@@ -88,6 +88,12 @@ String method_not_allowed_response = STRING_FROM_CONST(
   "Only GET is supported"
 );
 
+String found_header = STRING_FROM_CONST(
+  "HTTP/1.1 200 Ok\r\n"
+  "Content-Type: text/html\r\n"
+  "\r\n"
+);
+
 void* handleConnection(void* arg) {
   ThreadArg* thread_arg = arg;
 
@@ -125,7 +131,17 @@ void* handleConnection(void* arg) {
       *((char*)&location.data[location.len]) = 0;
       printf("Location: '%s'\n", location.data);
 
-      sys_write(peer_fd, not_found_response.data, not_found_response.len);
+      int file_fd = sys_openat(AT_FDCWD, location.data, O_RDONLY, 0);
+      if (file_fd < 0) {
+        sys_write(peer_fd, not_found_response.data, not_found_response.len);
+      } else {
+        int nread = sys_read(file_fd, thread_arg->buffer, sizeof(thread_arg->buffer));
+        // TODO: check errors
+
+        sys_write(peer_fd, found_header.data, found_header.len);
+        sys_write(peer_fd, thread_arg->buffer, nread);
+        sys_close(file_fd);
+      }
     } else {
       sys_write(peer_fd, method_not_allowed_response.data, method_not_allowed_response.len);
     }

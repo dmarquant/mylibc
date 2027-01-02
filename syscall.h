@@ -164,6 +164,9 @@ ALWAYS_INLINE void sys_exit(int error_code) {
   __builtin_unreachable();
 }
 
+ALWAYS_INLINE long sys_openat(int fd, const char* filename, int flags, int mode) {
+  return syscall4(257, fd, (long)filename, flags, mode);
+}
 
 ALWAYS_INLINE long sys_accept4(int fd, void* peer_address, int* peer_addrlen, int flags) {
   return syscall4(288, fd, (long)peer_address, (long)peer_addrlen, flags);
