@@ -110,6 +110,12 @@ ALWAYS_INLINE long sys_read(unsigned int fd, char* buf, size_t count) {
 ALWAYS_INLINE long sys_write(unsigned int fd, const char* buf, size_t count) {
   return syscall3(1, fd, (long)buf, count);
 }
+ALWAYS_INLINE long sys_open(const char* filename, int flags, int mode) {
+  return syscall3(2, (long)filename, flags, mode);
+}
+ALWAYS_INLINE long sys_close(int fd) {
+  return syscall1(3, fd);
+}
 ALWAYS_INLINE long sys_readv(unsigned int fd, const iovec* vec, unsigned long vlen) {
   return syscall3(19, fd, (long)vec, vlen);
 }

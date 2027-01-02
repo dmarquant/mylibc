@@ -1,6 +1,7 @@
 #include "format.h"
 #include "syscall.h"
 #include "thread.h"
+#include "string.h"
 
 #define NUM_CONNECTIONS 4
 
@@ -27,10 +28,65 @@ u32 bswap32(u32 x) {
            ((x & 0xFF000000u) >> 24);
 }
 
+int hasCrLf(String string) {
+  int ix = 1;
+  while (ix < string.len) {
+    if (string.data[ix] == '\n') {
+      if (string.data[ix-1] == '\r') {
+        return 1;
+      } 
+      ix += 2;
+    } else if (string.data[ix] == '\r') {
+      ix += 1;
+    } else {
+      ix += 2;
+    }
+  }
+
+  return 0;
+}
+
+int isGet(String string) {
+  if (string.len < 4) return 0;
+
+  u32 first_bytes = *((u32*)string.data);
+  return first_bytes == 0x20544547;
+}
+
+String getLocation(String string) {
+  // TODO: assert isGet/hasCrLf
+  
+  String location = { .data = string.data + 3, .len = 1};
+  *((char*)location.data) = '.';
+  for (;;) {
+    char c = location.data[location.len];
+    if (c == '\r' || c == ' ' || c == '?') {
+      return location;
+    }
+    location.len++;
+  }
+}
+
 typedef struct {
   int num;
   int sock_fd;
+
+  char buffer[4096 * 512];
 } ThreadArg;
+
+String not_found_response = STRING_FROM_CONST(
+  "HTTP/1.1 404 Not Found\r\n"
+  "Content-Type: text/html\r\n"
+  "\r\n"
+  "Resource not found"
+);
+
+String method_not_allowed_response = STRING_FROM_CONST(
+  "HTTP/1.1 405 Method Not Allowed\r\n"
+  "Content-Type: text/html\r\n"
+  "\r\n"
+  "Only GET is supported"
+);
 
 void* handleConnection(void* arg) {
   ThreadArg* thread_arg = arg;
@@ -40,6 +96,42 @@ void* handleConnection(void* arg) {
     checkSyscall(peer_fd, "failed to accept");
 
     printf("T[%d]: Got a new connection\n", thread_arg->num);
+
+    int received_bytes = 0;
+
+    for (;;) {
+      int ret = sys_read(peer_fd, thread_arg->buffer, sizeof(thread_arg->buffer) - received_bytes);
+      if (ret < 0) {
+        printf("Error while receiving: %d\n", ret);
+        goto next_connection;
+      } else if (ret == 0) {
+        printf("No valid http request: %d\n", ret);
+        goto next_connection;
+      } else {
+        received_bytes += ret;
+
+        String request_string = { .len = received_bytes, .data = thread_arg->buffer };
+        if (hasCrLf(request_string)) {
+          break;
+        }
+      }
+    }
+
+    String request_string = { .len = received_bytes, .data = thread_arg->buffer };
+    if (isGet(request_string)) {
+      String location = getLocation(request_string);
+      //printf("Location: %.*s\n", (int)location.len, location.data);
+
+      *((char*)&location.data[location.len]) = 0;
+      printf("Location: '%s'\n", location.data);
+
+      sys_write(peer_fd, not_found_response.data, not_found_response.len);
+    } else {
+      sys_write(peer_fd, method_not_allowed_response.data, method_not_allowed_response.len);
+    }
+
+next_connection:
+    sys_close(peer_fd);
   }
 
   return 0;

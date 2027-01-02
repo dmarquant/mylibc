@@ -1,5 +1,7 @@
 # TODO
 
+* setsockopt -> reuse connection
+* printf: %.*s
 * futex
 * nanosleep
 * gettid
